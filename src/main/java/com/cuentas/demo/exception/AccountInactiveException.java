@@ -1,8 +1,10 @@
 package com.cuentas.demo.exception;
 
+import com.cuentas.demo.util.MessageConstants;
+
 public class AccountInactiveException extends RuntimeException {
 
     public AccountInactiveException(String accountNumber) {
-        super("Account is inactive and cannot perform transactions: " + accountNumber);
+        super(MessageConstants.MSG_ACCOUNT_INACTIVE + accountNumber);
     }
 }

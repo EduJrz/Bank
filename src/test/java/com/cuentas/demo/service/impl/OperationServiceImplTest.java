@@ -30,7 +30,6 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -79,7 +78,7 @@ class OperationServiceImplTest {
     @Test
     void execute_Deposit_Success() {
         requestDTO = new OperationRequestDTO(OperationType.DEPOSIT, new BigDecimal("100.00"), null, "ACC2");
-        when(accountRepository.findByAccountNumber("ACC2")).thenReturn(Optional.of(toAccount));
+        when(accountRepository.findById("ACC2")).thenReturn(Optional.of(toAccount));
         when(operationRepository.save(any(Operation.class))).thenAnswer(i -> i.getArguments()[0]);
         when(registryRepository.saveAll(anyList())).thenReturn(List.of());
 
@@ -92,9 +91,18 @@ class OperationServiceImplTest {
     }
 
     @Test
+    void execute_Deposit_AccountInactive_ThrowsException() {
+        requestDTO = new OperationRequestDTO(OperationType.DEPOSIT, new BigDecimal("100.00"), null, "ACC2");
+        toAccount.setStatus(AccountStatus.INACTIVE);
+        when(accountRepository.findById("ACC2")).thenReturn(Optional.of(toAccount));
+
+        assertThrows(com.cuentas.demo.exception.AccountInactiveException.class, () -> operationService.execute(requestDTO));
+    }
+
+    @Test
     void execute_Withdrawal_Success() {
         requestDTO = new OperationRequestDTO(OperationType.WITHDRAWAL, new BigDecimal("100.00"), "ACC1", null);
-        when(accountRepository.findByAccountNumber("ACC1")).thenReturn(Optional.of(fromAccount));
+        when(accountRepository.findById("ACC1")).thenReturn(Optional.of(fromAccount));
         when(operationRepository.save(any(Operation.class))).thenAnswer(i -> i.getArguments()[0]);
         when(registryRepository.saveAll(anyList())).thenReturn(List.of());
 
@@ -109,7 +117,7 @@ class OperationServiceImplTest {
     @Test
     void execute_Withdrawal_InsufficientFunds() {
         requestDTO = new OperationRequestDTO(OperationType.WITHDRAWAL, new BigDecimal("2000.00"), "ACC1", null);
-        when(accountRepository.findByAccountNumber("ACC1")).thenReturn(Optional.of(fromAccount));
+        when(accountRepository.findById("ACC1")).thenReturn(Optional.of(fromAccount));
 
         assertThrows(InsufficientFundsException.class, () -> operationService.execute(requestDTO));
     }
@@ -117,8 +125,8 @@ class OperationServiceImplTest {
     @Test
     void execute_Transfer_Success() {
         requestDTO = new OperationRequestDTO(OperationType.TRANSFER, new BigDecimal("100.00"), "ACC1", "ACC2");
-        when(accountRepository.findByAccountNumber("ACC1")).thenReturn(Optional.of(fromAccount));
-        when(accountRepository.findByAccountNumber("ACC2")).thenReturn(Optional.of(toAccount));
+        when(accountRepository.findById("ACC1")).thenReturn(Optional.of(fromAccount));
+        when(accountRepository.findById("ACC2")).thenReturn(Optional.of(toAccount));
         when(operationRepository.save(any(Operation.class))).thenAnswer(i -> i.getArguments()[0]);
         when(registryRepository.saveAll(anyList())).thenReturn(List.of());
 
@@ -134,7 +142,7 @@ class OperationServiceImplTest {
     @Test
     void execute_Charge_Success() {
         requestDTO = new OperationRequestDTO(OperationType.CHARGE, new BigDecimal("2000.00"), "ACC1", null);
-        when(accountRepository.findByAccountNumber("ACC1")).thenReturn(Optional.of(fromAccount));
+        when(accountRepository.findById("ACC1")).thenReturn(Optional.of(fromAccount));
         when(operationRepository.save(any(Operation.class))).thenAnswer(i -> i.getArguments()[0]);
         when(registryRepository.saveAll(anyList())).thenReturn(List.of());
 
@@ -178,5 +186,84 @@ class OperationServiceImplTest {
         when(operationRepository.findById("op999")).thenReturn(Optional.empty());
 
         assertThrows(ResourceNotFoundException.class, () -> operationService.getOperationById("op999"));
+    }
+
+    @Test
+    void execute_ReversalReqType_ThrowsException() {
+        OperationRequestDTO req = new OperationRequestDTO(OperationType.REVERSAL, BigDecimal.TEN, "ACC1", "ACC2");
+        assertThrows(IllegalArgumentException.class, () -> operationService.execute(req));
+    }
+
+    @Test
+    void execute_MissingAccountId_ThrowsException() {
+        OperationRequestDTO req1 = new OperationRequestDTO(OperationType.CHARGE, BigDecimal.TEN, null, null);
+        assertThrows(IllegalArgumentException.class, () -> operationService.execute(req1));
+
+        OperationRequestDTO req2 = new OperationRequestDTO(OperationType.DEPOSIT, BigDecimal.TEN, null, null);
+        assertThrows(IllegalArgumentException.class, () -> operationService.execute(req2));
+
+        OperationRequestDTO req3 = new OperationRequestDTO(OperationType.WITHDRAWAL, BigDecimal.TEN, null, null);
+        assertThrows(IllegalArgumentException.class, () -> operationService.execute(req3));
+
+        OperationRequestDTO req4 = new OperationRequestDTO(OperationType.TRANSFER, BigDecimal.TEN, null, "ACC2");
+        assertThrows(IllegalArgumentException.class, () -> operationService.execute(req4));
+
+        OperationRequestDTO req5 = new OperationRequestDTO(OperationType.TRANSFER, BigDecimal.TEN, "ACC1", null);
+        assertThrows(IllegalArgumentException.class, () -> operationService.execute(req5));
+
+        OperationRequestDTO req6 = new OperationRequestDTO(OperationType.TRANSFER, BigDecimal.TEN, "ACC1", "ACC1");
+        assertThrows(IllegalArgumentException.class, () -> operationService.execute(req6));
+    }
+
+    @Test
+    void queries_Success() {
+        when(operationRepository.findById("op123")).thenReturn(Optional.of(operation));
+        when(operationRepository.findAll()).thenReturn(List.of(operation));
+        when(accountRepository.findById("ACC1")).thenReturn(Optional.of(fromAccount));
+        when(operationRepository.findByFromAccountIdOrToAccountId(fromAccount.getId(), fromAccount.getId())).thenReturn(List.of(operation));
+
+        assertNotNull(operationService.getOperationById("op123"));
+        assertEquals(1, operationService.getAllOperations().size());
+        assertEquals(1, operationService.getOperationsByAccountNumber("ACC1").size());
+    }
+
+    @Test
+    void reverse_InvalidState_ThrowsException() {
+        operation.setStatus(OperationStatus.REJECTED); // Status != APPLIED
+        when(operationRepository.findById("op123")).thenReturn(Optional.of(operation));
+        assertThrows(IllegalStateException.class, () -> operationService.reverse("op123"));
+        
+        operation.setStatus(OperationStatus.APPLIED);
+        operation.setType(OperationType.REVERSAL); // Cannot reverse a reversal
+        assertThrows(IllegalStateException.class, () -> operationService.reverse("op123"));
+    }
+
+    @Test
+    void reverse_OtherTypes_Success() {
+        when(operationRepository.save(any(Operation.class))).thenAnswer(i -> i.getArguments()[0]);
+        when(registryRepository.saveAll(anyList())).thenReturn(List.of());
+
+        // Test reversing a WITHDRAWAL
+        operation.setType(OperationType.WITHDRAWAL);
+        operation.setToAccount(null);
+        when(operationRepository.findById("op123")).thenReturn(Optional.of(operation));
+        when(registryRepository.findByOperationId("op123")).thenReturn(List.of(new Registry(operation, fromAccount, DirectionCode.DEBIT, BigDecimal.TEN)));
+        
+        OperationResponseDTO r1 = operationService.reverse("op123");
+        assertEquals(OperationType.REVERSAL, r1.getType());
+
+        // Test reversing a DEPOSIT
+        Operation opDeposit = new Operation();
+        opDeposit.setId("opDep");
+        opDeposit.setType(OperationType.DEPOSIT);
+        opDeposit.setStatus(OperationStatus.APPLIED);
+        opDeposit.setAmount(new BigDecimal("100"));
+        opDeposit.setToAccount(toAccount);
+        
+        when(operationRepository.findById("opDep")).thenReturn(Optional.of(opDeposit));
+        when(registryRepository.findByOperationId("opDep")).thenReturn(List.of(new Registry(opDeposit, toAccount, DirectionCode.CREDIT, BigDecimal.TEN)));
+        
+        OperationResponseDTO r2 = operationService.reverse("opDep");
+        assertEquals(OperationType.REVERSAL, r2.getType());
     }
 }

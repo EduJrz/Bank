@@ -31,30 +31,24 @@ public class AccountController {
         return ResponseEntity.ok(accountService.getAllAccounts());
     }
 
-    /** Get account by its account number (e.g. ACC1234567890) */
-    @GetMapping("/{accountNumber}")
+    /** Get account by its unique UUID id */
+    @GetMapping("/{id}")
     public ResponseEntity<AccountResponseDTO> getAccount(
-            @PathVariable String accountNumber) {
-        return ResponseEntity.ok(accountService.getAccountByNumber(accountNumber));
+            @PathVariable String id) {
+        return ResponseEntity.ok(accountService.getAccountById(id));
     }
 
-    @PutMapping("/{accountNumber}")
+    @PutMapping("/{id}")
     public ResponseEntity<AccountResponseDTO> updateAccount(
-            @PathVariable String accountNumber,
+            @PathVariable String id,
             @RequestBody AccountRequestDTO request) {
-        return ResponseEntity.ok(accountService.updateAccount(accountNumber, request));
+        return ResponseEntity.ok(accountService.updateAccount(id, request));
     }
 
-    @PatchMapping("/{accountNumber}/status")
+    @PatchMapping("/{id}/status")
     public ResponseEntity<AccountResponseDTO> changeStatus(
-            @PathVariable String accountNumber,
+            @PathVariable String id,
             @RequestParam AccountStatus status) {
-        return ResponseEntity.ok(accountService.changeStatus(accountNumber, status));
-    }
-
-    @DeleteMapping("/{accountNumber}")
-    public ResponseEntity<Void> deleteAccount(@PathVariable String accountNumber) {
-        accountService.deleteAccount(accountNumber);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(accountService.changeStatus(id, status));
     }
 }

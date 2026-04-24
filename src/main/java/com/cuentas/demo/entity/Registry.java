@@ -7,6 +7,11 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
 @Entity
 @Table(name = "registry")
 public class Registry {
@@ -61,21 +66,4 @@ public class Registry {
         this.amount = amount;
     }
 
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
-
-    public Operation getOperation() { return operation; }
-    public void setOperation(Operation operation) { this.operation = operation; }
-
-    public Account getAccount() { return account; }
-    public void setAccount(Account account) { this.account = account; }
-
-    public DirectionCode getDirection() { return direction; }
-    public void setDirection(DirectionCode direction) { this.direction = direction; }
-
-    public BigDecimal getAmount() { return amount; }
-    public void setAmount(BigDecimal amount) { this.amount = amount; }
-
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
 }

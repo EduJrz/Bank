@@ -11,12 +11,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.security.SecureRandom;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 public class AccountServiceImpl implements AccountService {
 
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private final AccountRepository accountRepository;
 
     public AccountServiceImpl(AccountRepository accountRepository) {
@@ -34,15 +35,18 @@ public class AccountServiceImpl implements AccountService {
         account.setPhone(request.getPhone());
         account.setBalance(request.getBalance() != null ? request.getBalance() : BigDecimal.ZERO);
         account.setStatus(AccountStatus.ACTIVE);
-        // accountNumber is auto-generated in @PrePersist
+
+        // Generate account number
+        String rawNumber = "ACC" + ((long)(SECURE_RANDOM.nextDouble() * 9_000_000_000L) + 1_000_000_000L);
+        account.setAccountNumber(rawNumber);
 
         return toResponseDTO(accountRepository.save(account));
     }
 
     @Override
     @Transactional(readOnly = true)
-    public AccountResponseDTO getAccountByNumber(String accountNumber) {
-        return toResponseDTO(findOrThrow(accountNumber));
+    public AccountResponseDTO getAccountById(String id) {
+        return toResponseDTO(findByIdOrThrow(id));
     }
 
     @Override
@@ -51,13 +55,13 @@ public class AccountServiceImpl implements AccountService {
         return accountRepository.findAll()
                 .stream()
                 .map(this::toResponseDTO)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
     @Transactional
-    public AccountResponseDTO updateAccount(String accountNumber, AccountRequestDTO request) {
-        Account account = findOrThrow(accountNumber);
+    public AccountResponseDTO updateAccount(String id, AccountRequestDTO request) {
+        Account account = findByIdOrThrow(id);
         account.setFirstName(request.getFirstName());
         account.setLastName(request.getLastName());
         account.setMiddleName(request.getMiddleName());
@@ -68,42 +72,33 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     @Transactional
-    public AccountResponseDTO changeStatus(String accountNumber, AccountStatus status) {
-        Account account = findOrThrow(accountNumber);
+    public AccountResponseDTO changeStatus(String id, AccountStatus status) {
+        Account account = findByIdOrThrow(id);
         account.setStatus(status);
         return toResponseDTO(accountRepository.save(account));
     }
 
-    @Override
-    @Transactional
-    public void deleteAccount(String accountNumber) {
-        Account account = findOrThrow(accountNumber);
-        account.setStatus(AccountStatus.INACTIVE);
-        accountRepository.save(account);
-    }
-
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    /** Resolves account by account_number (the public-facing identifier). */
-    private Account findOrThrow(String accountNumber) {
-        return accountRepository.findByAccountNumber(accountNumber)
+    private Account findByIdOrThrow(String id) {
+        return accountRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Account not found with account number: " + accountNumber));
+                        "Account not found with ID: " + id));
     }
 
     private AccountResponseDTO toResponseDTO(Account account) {
-        return new AccountResponseDTO(
-                account.getId(),
-                account.getAccountNumber(),
-                account.getFirstName(),
-                account.getLastName(),
-                account.getMiddleName(),
-                account.getEmail(),
-                account.getPhone(),
-                account.getBalance(),
-                account.getStatus(),
-                account.getCreatedAt(),
-                account.getUpdatedAt()
-        );
+        return AccountResponseDTO.builder()
+                .id(account.getId())
+                .accountNumber(account.getAccountNumber())
+                .firstName(account.getFirstName())
+                .lastName(account.getLastName())
+                .middleName(account.getMiddleName())
+                .email(account.getEmail())
+                .phone(account.getPhone())
+                .balance(account.getBalance())
+                .status(account.getStatus())
+                .createdAt(account.getCreatedAt())
+                .updatedAt(account.getUpdatedAt())
+                .build();
     }
 }

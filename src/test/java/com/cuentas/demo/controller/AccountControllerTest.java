@@ -37,26 +37,24 @@ class AccountControllerTest {
     private AccountController accountController;
 
     private AccountResponseDTO responseDTO;
-    private AccountRequestDTO requestDTO;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(accountController).build();
-        responseDTO = new AccountResponseDTO(
-                UUID.randomUUID().toString(),
-                "ACC123456",
-                "John",
-                "Doe",
-                null,
-                "john@example.com",
-                "1234567890",
-                new BigDecimal("1000.00"),
-                AccountStatus.ACTIVE,
-                LocalDateTime.now(),
-                LocalDateTime.now()
-        );
+        responseDTO = AccountResponseDTO.builder()
+                .id(UUID.randomUUID().toString())
+                .accountNumber("ACC123456")
+                .firstName("John")
+                .lastName("Doe")
+                .middleName(null)
+                .email("john@example.com")
+                .phone("1234567890")
+                .balance(new BigDecimal("1000.00"))
+                .status(AccountStatus.ACTIVE)
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .build();
 
-        requestDTO = new AccountRequestDTO("John", "Doe", null, "john@example.com", "1234567890", new BigDecimal("1000.00"));
     }
 
     @Test
@@ -65,6 +63,7 @@ class AccountControllerTest {
 
         String json = "{\"firstName\":\"John\",\"lastName\":\"Doe\",\"email\":\"john@example.com\",\"phone\":\"1234567890\",\"balance\":1000.00}";
         mockMvc.perform(post("/api/accounts")
+                .header("X-Source", "gateway")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json))
                 .andExpect(status().isCreated())
@@ -76,16 +75,16 @@ class AccountControllerTest {
     void getAllAccounts_ReturnsOk() throws Exception {
         Mockito.when(accountService.getAllAccounts()).thenReturn(Arrays.asList(responseDTO));
 
-        mockMvc.perform(get("/api/accounts"))
+        mockMvc.perform(get("/api/accounts").header("X-Source", "gateway"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].accountNumber").value("ACC123456"));
     }
 
     @Test
-    void getAccount_ReturnsOk() throws Exception {
-        Mockito.when(accountService.getAccountByNumber("ACC123456")).thenReturn(responseDTO);
+    void getAccountById_ReturnsOk() throws Exception {
+        Mockito.when(accountService.getAccountById("ACC123456")).thenReturn(responseDTO);
 
-        mockMvc.perform(get("/api/accounts/ACC123456"))
+        mockMvc.perform(get("/api/accounts/ACC123456").header("X-Source", "gateway"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accountNumber").value("ACC123456"));
     }
@@ -96,6 +95,7 @@ class AccountControllerTest {
 
         String json = "{\"firstName\":\"John\",\"lastName\":\"Doe\",\"email\":\"john@example.com\",\"phone\":\"1234567890\",\"balance\":1000.00}";
         mockMvc.perform(put("/api/accounts/ACC123456")
+                .header("X-Source", "gateway")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json))
                 .andExpect(status().isOk())
@@ -107,15 +107,8 @@ class AccountControllerTest {
         Mockito.when(accountService.changeStatus("ACC123456", AccountStatus.INACTIVE)).thenReturn(responseDTO);
 
         mockMvc.perform(patch("/api/accounts/ACC123456/status")
+                .header("X-Source", "gateway")
                 .param("status", "INACTIVE"))
                 .andExpect(status().isOk());
-    }
-
-    @Test
-    void deleteAccount_ReturnsNoContent() throws Exception {
-        Mockito.doNothing().when(accountService).deleteAccount("ACC123456");
-
-        mockMvc.perform(delete("/api/accounts/ACC123456"))
-                .andExpect(status().isNoContent());
     }
 }

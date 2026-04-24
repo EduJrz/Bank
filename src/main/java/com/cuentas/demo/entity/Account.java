@@ -9,16 +9,24 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.security.SecureRandom;
 
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
 @Entity
 @Table(name = "account")
 public class Account {
+
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     @Id
     @Column(name = "id", length = 36, nullable = false, updatable = false)
     private String id;
 
-    @Column(name = "account_number", nullable = false, unique = true, length = 20, updatable = false)
+    @Column(name = "account_number", nullable = false, unique = true, length = 500, updatable = false)
     private String accountNumber;
 
     @Column(name = "first_name", nullable = false, length = 100)
@@ -78,7 +86,7 @@ public class Account {
 
     private String generateAccountNumber() {
         // Format: ACC + 10 random digits
-        long random = (long)(Math.random() * 9_000_000_000L) + 1_000_000_000L;
+        long random = (long)(SECURE_RANDOM.nextDouble() * 9_000_000_000L) + 1_000_000_000L;
         return "ACC" + random;
     }
 
@@ -101,45 +109,4 @@ public class Account {
         this.status = status;
     }
 
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
-
-    public String getAccountNumber() { return accountNumber; }
-    public void setAccountNumber(String accountNumber) { this.accountNumber = accountNumber; }
-
-    public String getFirstName() { return firstName; }
-    public void setFirstName(String firstName) { this.firstName = firstName; }
-
-    public String getLastName() { return lastName; }
-    public void setLastName(String lastName) { this.lastName = lastName; }
-
-    public String getMiddleName() { return middleName; }
-    public void setMiddleName(String middleName) { this.middleName = middleName; }
-
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
-
-    public String getPhone() { return phone; }
-    public void setPhone(String phone) { this.phone = phone; }
-
-    public BigDecimal getBalance() { return balance; }
-    public void setBalance(BigDecimal balance) { this.balance = balance; }
-
-    public AccountStatus getStatus() { return status; }
-    public void setStatus(AccountStatus status) { this.status = status; }
-
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
-
-    public LocalDateTime getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
-
-    public List<Operation> getOutgoingOperations() { return outgoingOperations; }
-    public void setOutgoingOperations(List<Operation> outgoingOperations) { this.outgoingOperations = outgoingOperations; }
-
-    public List<Operation> getIncomingOperations() { return incomingOperations; }
-    public void setIncomingOperations(List<Operation> incomingOperations) { this.incomingOperations = incomingOperations; }
-
-    public List<Registry> getRegistries() { return registries; }
-    public void setRegistries(List<Registry> registries) { this.registries = registries; }
 }

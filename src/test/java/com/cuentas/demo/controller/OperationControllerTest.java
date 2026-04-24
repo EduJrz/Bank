@@ -38,25 +38,23 @@ class OperationControllerTest {
     private OperationController operationController;
 
     private OperationResponseDTO responseDTO;
-    private OperationRequestDTO requestDTO;
 
     @BeforeEach
     void setUp() {
         mockMvc = MockMvcBuilders.standaloneSetup(operationController).build();
-        responseDTO = new OperationResponseDTO(
-                "op123",
-                OperationType.TRANSFER,
-                OperationStatus.APPLIED,
-                new BigDecimal("150.00"),
-                "ACC1",
-                "ACC2",
-                null,
-                LocalDateTime.now(),
-                LocalDateTime.now(),
-                new ArrayList<>()
-        );
+        responseDTO = OperationResponseDTO.builder()
+                .id("op123")
+                .type(OperationType.TRANSFER)
+                .status(OperationStatus.APPLIED)
+                .amount(new BigDecimal("150.00"))
+                .fromAccountId("ACC1")
+                .toAccountId("ACC2")
+                .reversalOperationId(null)
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .registries(new ArrayList<>())
+                .build();
 
-        requestDTO = new OperationRequestDTO(OperationType.TRANSFER, new BigDecimal("150.00"), "ACC1", "ACC2");
     }
 
     @Test
@@ -65,6 +63,7 @@ class OperationControllerTest {
 
         String json = "{\"type\":\"TRANSFER\",\"amount\":150.00,\"fromAccountId\":\"ACC1\",\"toAccountId\":\"ACC2\"}";
         mockMvc.perform(post("/api/operations")
+                .header("X-Source", "gateway")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json))
                 .andExpect(status().isCreated())
@@ -76,7 +75,7 @@ class OperationControllerTest {
     void getOperationById_ReturnsOk() throws Exception {
         Mockito.when(operationService.getOperationById("op123")).thenReturn(responseDTO);
 
-        mockMvc.perform(get("/api/operations/op123"))
+        mockMvc.perform(get("/api/operations/op123").header("X-Source", "gateway"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value("op123"));
     }
@@ -85,7 +84,7 @@ class OperationControllerTest {
     void getAllOperations_ReturnsOk() throws Exception {
         Mockito.when(operationService.getAllOperations()).thenReturn(Arrays.asList(responseDTO));
 
-        mockMvc.perform(get("/api/operations"))
+        mockMvc.perform(get("/api/operations").header("X-Source", "gateway"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value("op123"));
     }
@@ -94,7 +93,7 @@ class OperationControllerTest {
     void getOperationsByAccount_ReturnsOk() throws Exception {
         Mockito.when(operationService.getOperationsByAccountNumber("ACC1")).thenReturn(Arrays.asList(responseDTO));
 
-        mockMvc.perform(get("/api/operations/account/ACC1"))
+        mockMvc.perform(get("/api/operations/account/ACC1").header("X-Source", "gateway"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isArray())
                 .andExpect(jsonPath("$[0].id").value("op123"));
@@ -102,22 +101,23 @@ class OperationControllerTest {
 
     @Test
     void reverseOperation_ReturnsCreated() throws Exception {
-        OperationResponseDTO reversedResponse = new OperationResponseDTO(
-                "rev456",
-                OperationType.REVERSAL,
-                OperationStatus.APPLIED,
-                new BigDecimal("150.00"),
-                "ACC1",
-                "ACC2",
-                "op123",
-                LocalDateTime.now(),
-                LocalDateTime.now(),
-                new ArrayList<>()
-        );
+        OperationResponseDTO reversedResponse = OperationResponseDTO.builder()
+                .id("rev456")
+                .type(OperationType.REVERSAL)
+                .status(OperationStatus.APPLIED)
+                .amount(new BigDecimal("150.00"))
+                .fromAccountId("ACC1")
+                .toAccountId("ACC2")
+                .reversalOperationId("op123")
+                .createdAt(LocalDateTime.now())
+                .updatedAt(LocalDateTime.now())
+                .registries(new ArrayList<>())
+                .build();
 
         Mockito.when(operationService.reverse(anyString())).thenReturn(reversedResponse);
 
-        mockMvc.perform(post("/api/operations/op123/reverse"))
+        mockMvc.perform(post("/api/operations/op123/reverse")
+                .header("X-Source", "gateway"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.type").value("REVERSAL"))
                 .andExpect(jsonPath("$.reversalOperationId").value("op123"));

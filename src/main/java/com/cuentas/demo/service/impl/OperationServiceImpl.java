@@ -23,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 public class OperationServiceImpl implements OperationService {
@@ -70,18 +69,18 @@ public class OperationServiceImpl implements OperationService {
         return operationRepository.findAll()
                 .stream()
                 .map(this::toResponseDTO)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<OperationResponseDTO> getOperationsByAccountNumber(String accountNumber) {
-        Account account = findAccountByNumberOrThrow(accountNumber);
+    public List<OperationResponseDTO> getOperationsByAccountNumber(String accountId) {
+        Account account = findAccountByIdOrThrow(accountId);
         return operationRepository
                 .findByFromAccountIdOrToAccountId(account.getId(), account.getId())
                 .stream()
                 .map(this::toResponseDTO)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     // ── Domain Logic ──────────────────────────────────────────────────────────
@@ -96,7 +95,7 @@ public class OperationServiceImpl implements OperationService {
             throw new IllegalArgumentException("CHARGE requires a fromAccountId (account number).");
         }
 
-        Account fromAccount = findActiveAccountByNumber(request.getFromAccountId());
+        Account fromAccount = findActiveAccountById(request.getFromAccountId());
         fromAccount.setBalance(fromAccount.getBalance().subtract(request.getAmount()));
         accountRepository.save(fromAccount);
 
@@ -115,7 +114,7 @@ public class OperationServiceImpl implements OperationService {
             throw new IllegalArgumentException("DEPOSIT requires a toAccountId (account number).");
         }
 
-        Account toAccount = findActiveAccountByNumber(request.getToAccountId());
+        Account toAccount = findActiveAccountById(request.getToAccountId());
         toAccount.setBalance(toAccount.getBalance().add(request.getAmount()));
         accountRepository.save(toAccount);
 
@@ -132,7 +131,7 @@ public class OperationServiceImpl implements OperationService {
             throw new IllegalArgumentException("WITHDRAWAL requires a fromAccountId (account number).");
         }
 
-        Account fromAccount = findActiveAccountByNumber(request.getFromAccountId());
+        Account fromAccount = findActiveAccountById(request.getFromAccountId());
 
         if (request.getAmount().compareTo(fromAccount.getBalance()) > 0) {
             throw new InsufficientFundsException(request.getAmount(), fromAccount.getBalance());
@@ -160,8 +159,8 @@ public class OperationServiceImpl implements OperationService {
             throw new IllegalArgumentException("fromAccountId and toAccountId must be different.");
         }
 
-        Account fromAccount = findActiveAccountByNumber(request.getFromAccountId());
-        Account toAccount   = findActiveAccountByNumber(request.getToAccountId());
+        Account fromAccount = findActiveAccountById(request.getFromAccountId());
+        Account toAccount   = findActiveAccountById(request.getToAccountId());
 
         if (request.getAmount().compareTo(fromAccount.getBalance()) > 0) {
             throw new InsufficientFundsException(request.getAmount(), fromAccount.getBalance());
@@ -207,8 +206,7 @@ public class OperationServiceImpl implements OperationService {
         Account toAccount = originalOp.getToAccount();
 
         switch (originalOp.getType()) {
-            case CHARGE:
-            case WITHDRAWAL:
+            case CHARGE, WITHDRAWAL:
                 if (fromAccount != null) {
                     fromAccount.setBalance(fromAccount.getBalance().add(originalOp.getAmount()));
                     accountRepository.save(fromAccount);
@@ -269,20 +267,20 @@ public class OperationServiceImpl implements OperationService {
     // ── Builders & Mappers ────────────────────────────────────────────────────
 
     /**
-     * Resolves account by account_number. Validates ACTIVE status.
+     * Resolves account by UUID id. Validates ACTIVE status.
      */
-    private Account findActiveAccountByNumber(String accountNumber) {
-        Account account = findAccountByNumberOrThrow(accountNumber);
+    private Account findActiveAccountById(String accountId) {
+        Account account = findAccountByIdOrThrow(accountId);
         if (account.getStatus() != AccountStatus.ACTIVE) {
-            throw new AccountInactiveException(accountNumber);
+            throw new AccountInactiveException(accountId);
         }
         return account;
     }
 
-    private Account findAccountByNumberOrThrow(String accountNumber) {
-        return accountRepository.findByAccountNumber(accountNumber)
+    private Account findAccountByIdOrThrow(String accountId) {
+        return accountRepository.findById(accountId)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Account not found with account number: " + accountNumber));
+                        "Account not found with ID: " + accountId));
     }
 
     private Operation buildOperation(OperationType type, BigDecimal amount,
@@ -315,24 +313,24 @@ public class OperationServiceImpl implements OperationService {
                 .map(r -> new RegistryResponseDTO(
                         r.getId(),
                         op.getId(),
-                        r.getAccount().getAccountNumber(),
+                        r.getAccount().getId(),
                         r.getDirection(),
                         r.getAmount(),
                         r.getCreatedAt()
                 ))
-                .collect(Collectors.toList());
+                .toList();
 
-        return new OperationResponseDTO(
-                op.getId(),
-                op.getType(),
-                op.getStatus(),
-                op.getAmount(),
-                op.getFromAccount() != null ? op.getFromAccount().getAccountNumber() : null,
-                op.getToAccount()   != null ? op.getToAccount().getAccountNumber()   : null,
-                op.getReversalOperation() != null ? op.getReversalOperation().getId() : null,
-                op.getCreatedAt(),
-                op.getUpdatedAt(),
-                registryDTOs
-        );
+        return OperationResponseDTO.builder()
+                .id(op.getId())
+                .type(op.getType())
+                .status(op.getStatus())
+                .amount(op.getAmount())
+                .fromAccountId(op.getFromAccount() != null ? op.getFromAccount().getId() : null)
+                .toAccountId(op.getToAccount()   != null ? op.getToAccount().getId()   : null)
+                .reversalOperationId(op.getReversalOperation() != null ? op.getReversalOperation().getId() : null)
+                .createdAt(op.getCreatedAt())
+                .updatedAt(op.getUpdatedAt())
+                .registries(registryDTOs)
+                .build();
     }
 }

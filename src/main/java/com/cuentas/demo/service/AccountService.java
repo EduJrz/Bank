@@ -10,14 +10,12 @@ public interface AccountService {
 
     AccountResponseDTO createAccount(AccountRequestDTO request);
 
-    /** Look up by account number (e.g. "ACC1234567890") */
-    AccountResponseDTO getAccountByNumber(String accountNumber);
+    /** Look up by UUID id */
+    AccountResponseDTO getAccountById(String id);
 
     List<AccountResponseDTO> getAllAccounts();
 
-    AccountResponseDTO updateAccount(String accountNumber, AccountRequestDTO request);
+    AccountResponseDTO updateAccount(String id, AccountRequestDTO request);
 
-    AccountResponseDTO changeStatus(String accountNumber, AccountStatus status);
-
-    void deleteAccount(String accountNumber);
+    AccountResponseDTO changeStatus(String id, AccountStatus status);
 }

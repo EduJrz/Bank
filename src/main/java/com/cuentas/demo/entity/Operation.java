@@ -11,6 +11,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
 @Entity
 @Table(name = "bank_operation")
 public class Operation {
@@ -102,33 +107,4 @@ public class Operation {
         this.reversalOperation = reversalOperation;
     }
 
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
-
-    public OperationType getType() { return type; }
-    public void setType(OperationType type) { this.type = type; }
-
-    public OperationStatus getStatus() { return status; }
-    public void setStatus(OperationStatus status) { this.status = status; }
-
-    public BigDecimal getAmount() { return amount; }
-    public void setAmount(BigDecimal amount) { this.amount = amount; }
-
-    public Account getFromAccount() { return fromAccount; }
-    public void setFromAccount(Account fromAccount) { this.fromAccount = fromAccount; }
-
-    public Account getToAccount() { return toAccount; }
-    public void setToAccount(Account toAccount) { this.toAccount = toAccount; }
-
-    public LocalDateTime getCreatedAt() { return createdAt; }
-    public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
-
-    public LocalDateTime getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(LocalDateTime updatedAt) { this.updatedAt = updatedAt; }
-
-    public Operation getReversalOperation() { return reversalOperation; }
-    public void setReversalOperation(Operation reversalOperation) { this.reversalOperation = reversalOperation; }
-
-    public List<Registry> getRegistries() { return registries; }
-    public void setRegistries(List<Registry> registries) { this.registries = registries; }
 }
